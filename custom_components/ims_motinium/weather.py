@@ -186,10 +186,14 @@ class IMSWeather(CoordinatorEntity[WeatherUpdateCoordinator], WeatherEntity):
         )
 
     @property
-    def attribution(self):
-        """Return the attribution."""
-        data = self.weather_data
-        return data.current_weather.description
+    def extra_state_attributes(self):
+        """Expose the IMS wording for the current weather.
+
+        This text used to be returned as the entity's attribution, in place
+        of the credit to IMS that attribution is for. It has its own
+        attribute now and the credit is back where it belongs.
+        """
+        return {"description": self.description}
 
     @property
     def name(self):

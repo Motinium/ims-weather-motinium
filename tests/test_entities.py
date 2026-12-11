@@ -325,3 +325,11 @@ def test_cold_and_frost_are_a_clear_sky_not_hail(weather):
     # The sensors keep the snowflake by day and by night.
     attributes = generate_forecast_extra_state_attributes(forecast.days[1])
     assert attributes["23:00"]["weather"]["icon"] == "mdi:snowflake-melt"
+
+
+def test_attribution_credits_ims_and_the_description_has_its_own_attribute(weather):
+    current = weather.get_current_analysis()
+    entity = _weather_entity(_coordinator(weather.get_forecast(), current))
+
+    assert entity.attribution == "Data provided by Israel Meteorological Service"
+    assert entity.extra_state_attributes == {"description": current.description}
