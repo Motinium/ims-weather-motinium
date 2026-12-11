@@ -1,4 +1,5 @@
-import pytz
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 IMS_API_URL_BASE = "https://ims.gov.il/{language}/"
 
@@ -12,7 +13,17 @@ REGIONS_URL = IMS_API_URL_BASE + "regions"
 WARNINGS_METADTA_URL = IMS_API_URL_BASE + "warnings_metadata"
 WARNINGS_URL = IMS_API_URL_BASE + "warnings"
 
-TIMEZONE = pytz.timezone("Asia/Jerusalem")
+TIMEZONE = ZoneInfo("Asia/Jerusalem")
+
+
+def localize(naive: datetime) -> datetime:
+    """Attach Israel time to a naive timestamp as IMS serves it.
+
+    Standard-library zoneinfo rather than pytz: on Home Assistant 2026.12
+    pytz.timezone("Asia/Jerusalem") raised UnknownTimeZoneError at import,
+    taking the whole integration down with it.
+    """
+    return naive.replace(tzinfo=TIMEZONE)
 
 
 EN_LOCATIONS = {

@@ -268,3 +268,19 @@ def test_radar_lists_are_per_instance(weather):
     first.imsradar_images.append("x")
 
     assert second.imsradar_images == []
+
+
+def test_library_does_not_depend_on_pytz(weather):
+    """pytz broke the import on Home Assistant 2026.12; keep it out for good."""
+    from ims_motinium.weatheril import consts
+
+    assert not hasattr(consts, "pytz")
+
+
+def test_localize_follows_israel_winter_and_summer_time(weather):
+    from datetime import datetime, timedelta
+
+    from ims_motinium.weatheril.consts import localize
+
+    assert localize(datetime(2026, 12, 11, 12, 0)).utcoffset() == timedelta(hours=2)
+    assert localize(datetime(2026, 7, 1, 12, 0)).utcoffset() == timedelta(hours=3)

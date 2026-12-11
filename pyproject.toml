@@ -23,7 +23,7 @@ select = [
 
 ignore = [
     # IMS serves naive local timestamps that are localized on the spot with
-    # pytz, and datetime.now() is only ever used for elapsed-time arithmetic
+    # zoneinfo, and datetime.now() is only ever used for elapsed-time arithmetic
     # against another naive now(). Requiring tz-aware calls here would mean
     # writing the conversion twice.
     "DTZ005",

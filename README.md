@@ -324,7 +324,7 @@ why neighbouring readings can differ by more than the weather does.
 ## Development
 
 ```bash
-pip install pytest pytz requests
+pip install pytest requests
 pytest tests/test_library.py          # parses captured IMS responses, no network
 pytest tests/test_digest.py           # digest rules, needs Home Assistant
 ```

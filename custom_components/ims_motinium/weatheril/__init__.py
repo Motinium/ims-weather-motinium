@@ -8,8 +8,8 @@ from .consts import (
     FORECAST_URL,
     IMS_API_URL_BASE,
     RADAR_SATELLITE_URL,
-    TIMEZONE,
     WARNINGS_URL,
+    localize,
 )
 from .forecast import Daily, Forecast, Hourly
 from .radar_satellite import RadarSatellite
@@ -64,18 +64,14 @@ class WeatherIL:
                 # Parse forecast_time and modified_at separately due to datetime parsing
                 forecast_time_str = get_value(analysis_data, "forecast_time", None, str)
                 forecast_time = (
-                    TIMEZONE.localize(
-                        datetime.strptime(forecast_time_str, "%Y-%m-%d %H:%M:%S")
-                    )
+                    localize(datetime.strptime(forecast_time_str, "%Y-%m-%d %H:%M:%S"))
                     if forecast_time_str
                     else None
                 )
 
                 modified_at_str = get_value(analysis_data, "modified", None, str)
                 modified_at = (
-                    TIMEZONE.localize(
-                        datetime.strptime(modified_at_str, "%Y-%m-%d %H:%M:%S")
-                    )
+                    localize(datetime.strptime(modified_at_str, "%Y-%m-%d %H:%M:%S"))
                     if modified_at_str
                     else None
                 )
@@ -154,7 +150,7 @@ class WeatherIL:
                 )
                 daily = Daily(
                     language=self.language,
-                    date=TIMEZONE.localize(datetime.strptime(key, "%Y-%m-%d")),
+                    date=localize(datetime.strptime(key, "%Y-%m-%d")),
                     lid=get_value(
                         forecast_data[key], DAILY_KEY, "lid", default_value="0"
                     ),
@@ -204,13 +200,13 @@ class WeatherIL:
                     Hourly(
                         language=self.language,
                         hour=key,
-                        forecast_time=TIMEZONE.localize(
+                        forecast_time=localize(
                             datetime.strptime(
                                 data.get(key, {}).get("forecast_time"),
                                 "%Y-%m-%d %H:%M:%S",
                             )
                         ),
-                        created=TIMEZONE.localize(
+                        created=localize(
                             datetime.strptime(
                                 data.get(key, {}).get("created"), "%Y-%m-%d %H:%M:%S"
                             )

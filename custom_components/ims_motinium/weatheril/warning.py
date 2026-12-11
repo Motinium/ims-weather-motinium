@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from .consts import TIMEZONE
+from .consts import localize
 from .utils import (
     get_location_info_by_id,
     get_region_by_id,
@@ -54,17 +54,17 @@ class Warning:
             self.language, int(self.warning_type_id)
         ).get("name", "")
         self.sent = (
-            TIMEZONE.localize(datetime.strptime(self.sent, "%Y-%m-%d %H:%M:%S"))
+            localize(datetime.strptime(self.sent, "%Y-%m-%d %H:%M:%S"))
             if isinstance(self.sent, str)
             else self.sent
         )
         self.valid_from = (
-            TIMEZONE.localize(datetime.strptime(self.valid_from, "%Y-%m-%d %H:%M:%S"))
+            localize(datetime.strptime(self.valid_from, "%Y-%m-%d %H:%M:%S"))
             if isinstance(self.valid_from, str)
             else self.valid_from
         )
         self.valid_to = (
-            TIMEZONE.localize(datetime.strptime(self.valid_to, "%Y-%m-%d %H:%M:%S"))
+            localize(datetime.strptime(self.valid_to, "%Y-%m-%d %H:%M:%S"))
             if isinstance(self.valid_to, str)
             else self.valid_to
         )
