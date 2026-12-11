@@ -284,3 +284,57 @@ def test_localize_follows_israel_winter_and_summer_time(weather):
 
     assert localize(datetime(2026, 12, 11, 12, 0)).utcoffset() == timedelta(hours=2)
     assert localize(datetime(2026, 7, 1, 12, 0)).utcoffset() == timedelta(hours=3)
+
+
+def _ims_down_for(monkeypatch, fragment):
+    """Fail one endpoint until the returned switch is turned off."""
+    from ims_motinium.weatheril import utils
+
+    switch = {"down": True}
+    working = utils.fetch_data
+    monkeypatch.setattr(utils, "_fallback_since", {})
+    monkeypatch.setattr(
+        utils,
+        "fetch_data",
+        lambda url: {} if switch["down"] and fragment in url else working(url),
+    )
+    return switch
+
+
+def test_bundled_locations_resolve_and_are_not_kept_forever(weather, monkeypatch):
+    from ims_motinium.weatheril import utils
+
+    switch = _ims_down_for(monkeypatch, "locations_info")
+
+    # The bundled list is keyed by str; lookups come in as int.
+    assert utils.get_location_name_by_id("en", 35) == "Akko"
+    assert utils.get_location_info_by_id("en", "35")["rid"] == "97"
+    assert "locations" in utils._fallback_since
+
+    # Still inside the retry window: the fallback is served, not refetched.
+    switch["down"] = False
+    utils.get_location_name_by_id("en", 35)
+    assert "locations" in utils._fallback_since
+
+    # Past it, the real table replaces the bundled one.
+    monkeypatch.setattr(utils, "_FALLBACK_RETRY_SEC", 0)
+    assert utils.get_location_info_by_id("en", 35)["rid"] == "97"
+    assert "locations" not in utils._fallback_since
+
+
+def test_bundled_wind_directions_resolve_by_id(weather, monkeypatch):
+    from ims_motinium.weatheril import utils
+
+    _ims_down_for(monkeypatch, "wind_directions")
+
+    assert utils.get_wind_direction("en", 5) == 90
+    assert utils.get_wind_direction("en", 17) == 0
+    # An unknown id is -1 rather than an exception out of a constructor.
+    assert utils.get_wind_direction("en", 0) == -1
+
+
+def test_wind_directions_from_ims_resolve_by_id(weather):
+    from ims_motinium.weatheril import utils
+
+    assert utils.get_wind_direction("en", 5) == 90
+    assert utils.get_wind_direction("en", 0) == -1

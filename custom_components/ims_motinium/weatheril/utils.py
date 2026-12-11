@@ -1,6 +1,7 @@
 import json
 import logging
 import threading
+import time
 from datetime import datetime
 
 import requests
@@ -8,11 +9,11 @@ import requests
 from .consts import (
     EN_LOCATIONS,
     EN_WEATHER_CODES,
-    EN_WIND_DIRECTIONS,
     LOCATIONS_INFO_URL,
     REGIONS_URL,
     WARNINGS_METADTA_URL,
     WEATHER_CODES_URL,
+    WIND_DIRECTIONS_IDS,
     WIND_DIRECTIONS_URL,
 )
 
@@ -41,6 +42,22 @@ _regions_map: dict = {}
 _warning_type_map: dict = {}
 _warning_group_map: dict = {}
 _warning_severity_map: dict = {}
+
+# A table that could not be fetched is filled from the bundled copy so the
+# update can go on, but the bundled copy must not become permanent: it used to
+# be cached for the life of the process, so one IMS blip at startup stuck until
+# Home Assistant was restarted. The time a fallback went in is kept here and
+# the fetch is tried again once it is this old.
+_FALLBACK_RETRY_SEC = 600
+_fallback_since: dict[str, float] = {}
+
+
+def _needs_load(name: str, current: dict) -> bool:
+    """Whether a lookup table is empty or a fallback due for another try."""
+    if not current:
+        return True
+    since = _fallback_since.get(name)
+    return since is not None and time.monotonic() - since >= _FALLBACK_RETRY_SEC
 
 
 def get_weather_description_by_code(language: str, code: int | None) -> str:
@@ -75,27 +92,21 @@ def get_location_name_by_id(language: str, lid: str | int):
     """
     Converts location id to City name
     """
-    lid = int(lid)
-    global _locations_map
-    if not _locations_map:
-        with _cache_lock:
-            if not _locations_map:
-                _locations_map = _get_locations_map(language)
-    location = _locations_map.get(lid)
+    location = get_location_info_by_id(language, lid)
     return location["name"] if location else "Nothing"
 
 
 def get_location_info_by_id(language: str, lid: str | int):
     """
-    Converts location id to City name
+    Get the location record (name, region, coordinates) by location id
     """
     lid = int(lid)
     global _locations_map
-    if not _locations_map:
+    if _needs_load("locations", _locations_map):
         with _cache_lock:
-            if not _locations_map:
+            if _needs_load("locations", _locations_map):
                 _locations_map = _get_locations_map(language)
-    return _locations_map.get(int(lid))
+    return _locations_map.get(lid)
 
 
 def _get_locations_map(language) -> dict:
@@ -105,10 +116,15 @@ def _get_locations_map(language) -> dict:
     try:
         url = LOCATIONS_INFO_URL.format(language=language)
         data = fetch_data(url)
-        return {int(d["lid"]): d for d in data["data"].values()}
+        locations = {int(d["lid"]): d for d in data["data"].values()}
     except Exception as e:
-        logger.error("Error getting locations info.. " + str(e))
-        return EN_LOCATIONS
+        logger.warning("Error getting locations info, using the bundled list: %s", e)
+        _fallback_since["locations"] = time.monotonic()
+        # Keyed by int like the fetched map: the bundled list is keyed by
+        # str, and handing it back as it was made every lookup miss.
+        return {int(lid): info for lid, info in EN_LOCATIONS.items()}
+    _fallback_since.pop("locations", None)
+    return locations
 
 
 def get_wind_direction(language: str, direction_code: int) -> int:
@@ -116,12 +132,13 @@ def get_wind_direction(language: str, direction_code: int) -> int:
     Converts the wind direction code to azimuth
     """
     global _wind_direction_map
-    if not _wind_direction_map:
+    if _needs_load("wind", _wind_direction_map):
         with _cache_lock:
-            if not _wind_direction_map:
+            if _needs_load("wind", _wind_direction_map):
                 _wind_direction_map = _get_wind_direction_map(language)
     direction = _wind_direction_map.get(direction_code)
-    if not direction:
+    # "is None", not falsiness: due north from the bundled table is 0.
+    if direction is None:
         return -1
     if isinstance(direction, int):
         return direction
@@ -135,10 +152,15 @@ def _get_wind_direction_map(language) -> dict:
     try:
         url = WIND_DIRECTIONS_URL.format(language=language)
         data = fetch_data(url)
-        return {int(k): v for k, v in data["data"].items()}
+        directions = {int(k): v for k, v in data["data"].items()}
     except Exception as e:
-        logger.error("Error getting directions info.. " + str(e))
-        return EN_WIND_DIRECTIONS
+        logger.warning("Error getting directions info, using the bundled table: %s", e)
+        _fallback_since["wind"] = time.monotonic()
+        # Direction id -> azimuth, the same shape lookups expect. The table
+        # used here before was keyed by azimuth, so no id ever resolved.
+        return dict(WIND_DIRECTIONS_IDS)
+    _fallback_since.pop("wind", None)
+    return directions
 
 
 def _ensure_regions_map(language: str) -> None:
