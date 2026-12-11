@@ -1,0 +1,37 @@
+"""Tests for the integration's own setup helpers.
+
+Like the digest tests these import the integration, so they need Home
+Assistant available and are skipped when it is not.
+"""
+
+import datetime
+import types
+from zoneinfo import ZoneInfo
+
+import pytest
+
+pytest.importorskip("homeassistant", reason="Home Assistant is not installed")
+
+from ims_motinium import _get_config_value
+
+ISRAEL = ZoneInfo("Asia/Jerusalem")
+
+
+def _entry(data, options):
+    return types.SimpleNamespace(data=data, options=options)
+
+
+def test_setting_missing_from_options_falls_back_to_entry_data():
+    """Saving only the digest page must not hide the city in the entry data."""
+    entry = _entry({"city": 35, "mode": "daily"}, {"digest_threshold_pm10": 90})
+
+    assert _get_config_value(entry, "city") == 35
+    assert _get_config_value(entry, "mode", "hourly") == "daily"
+
+
+def test_options_win_over_entry_data_and_default_is_last():
+    entry = _entry({"city": 35, "update_interval": 60}, {"update_interval": 15})
+
+    assert _get_config_value(entry, "update_interval", 60) == 15
+    assert _get_config_value(entry, "language", "en") == "en"
+    assert _get_config_value(entry, "images_path") is None

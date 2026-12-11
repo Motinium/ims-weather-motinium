@@ -22,6 +22,8 @@ from .const import (
     CONF_LANGUAGE,
     CONF_UPDATE_INTERVAL,
     DEFAULT_LANGUAGE,
+    DEFAULT_NAME,
+    DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
     ENTRY_NAME,
     ENTRY_WEATHER_COORDINATOR,
@@ -42,13 +44,17 @@ ATTRIBUTION = "Powered by IMS Weather"
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up IMS Weather as config entry."""
-    name = entry.data[CONF_NAME]
+    name = _get_config_value(entry, CONF_NAME, DEFAULT_NAME)
     city = _get_config_value(entry, CONF_CITY)
     forecast_mode = _get_config_value(entry, CONF_MODE, FORECAST_MODE_HOURLY)
     images_path = _get_config_value(entry, CONF_IMAGES_PATH)
     language = _get_config_value(entry, CONF_LANGUAGE, DEFAULT_LANGUAGE)
     ims_entity_platform = _get_config_value(entry, IMS_PLATFORM, [IMS_PLATFORMS[1]])
-    ims_scan_int = entry.data[CONF_UPDATE_INTERVAL]
+    # Never below a minute: the form accepts any integer, and a zero or
+    # negative interval would have the coordinator polling IMS back to back.
+    ims_scan_int = max(
+        1, _get_config_value(entry, CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL)
+    )
     conditions = _get_config_value(entry, CONF_MONITORED_CONDITIONS)
 
     # Extract list of int from forecast days/ hours string if present
@@ -145,19 +151,19 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 def _get_config_value(config_entry: ConfigEntry, key: str, default=None) -> Any:
-    if config_entry.options:
-        val = config_entry.options.get(key)
+    """Read a setting: the options first, then the original entry data.
+
+    The fall-through to ``data`` matters. The digest page of the options flow
+    saves only its own keys, so on an entry whose main settings were never
+    edited the options held thresholds and nothing else. Stopping at the
+    options then returned no city, and setup crashed on it.
+    """
+    for source in (config_entry.options, config_entry.data):
+        val = source.get(key)
         if val is not None:
             return val
-        else:
-            _LOGGER.warning("Key %s is missing from config_entry.options", key)
-            return default
-    val = config_entry.data.get(key)
-    if val is not None:
-        return val
-    else:
-        _LOGGER.warning("Key %s is missing from config_entry.data", key)
-        return default
+    _LOGGER.debug("Key %s is not set in the config entry; using the default", key)
+    return default
 
 
 def _platforms_from_selection(ims_entity_platform: list[str] | None) -> list:
