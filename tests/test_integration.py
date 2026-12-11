@@ -80,3 +80,10 @@ def test_today_is_kept_whatever_zone_home_assistant_runs_in(monkeypatch):
         datetime.date(2026, 12, 12),
     ]
     assert [hour.hour for hour in forecast.days[0].hours] == ["14:00", "15:00"]
+
+
+def test_an_update_is_given_time_for_every_request_it_can_make():
+    """Eight requests at most: three documents and five lookup tables."""
+    from ims_motinium.weatheril.utils import REQUEST_TIMEOUT
+
+    assert coordinator_module.UPDATE_TIMEOUT >= 8 * REQUEST_TIMEOUT

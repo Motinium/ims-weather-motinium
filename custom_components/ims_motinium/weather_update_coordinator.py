@@ -31,6 +31,13 @@ timezone = IMS_TIMEZONE
 # for up to an hour after IMS was reachable again.
 RETRY_INTERVAL = datetime.timedelta(minutes=5)
 
+# Seconds allowed for one whole update. It used to be 30 against requests of
+# 15 each, so two slow answers out of the three every poll makes were enough
+# to abandon an update that was in fact succeeding, and the first update,
+# which also loads the lookup tables, had no chance on a slow day. It now
+# covers the worst case: eight requests of REQUEST_TIMEOUT.
+UPDATE_TIMEOUT = 90
+
 
 @dataclass
 class WeatherData:
@@ -98,7 +105,7 @@ class WeatherUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
         where wrapped in UpdateFailed it logged an error with no message.
         """
         try:
-            async with self._hass.timeout.async_timeout(30):
+            async with self._hass.timeout.async_timeout(UPDATE_TIMEOUT):
                 _LOGGER.info("Fetching data from IMS")
                 data = await self._get_ims_weather()
         except TimeoutError:

@@ -23,6 +23,12 @@ logger = logging.getLogger(__name__)
 # connection avoids a TCP and TLS handshake per call.
 _session = requests.Session()
 
+# Seconds allowed for one request. The first update makes up to eight of them
+# in a row (three documents and five lookup tables), and Home Assistant gives
+# the whole update UPDATE_TIMEOUT in weather_update_coordinator.py, so this
+# has to stay under an eighth of that.
+REQUEST_TIMEOUT = 10
+
 # Endpoints whose last fetch failed. A failure is logged when it starts and
 # again when the endpoint answers, not on every poll in between: an IMS outage
 # lasts hours, and a failed poll is retried within minutes. Two threads racing
@@ -351,7 +357,7 @@ def fetch_data(url: str) -> dict:
     """
     try:
         logger.debug("Getting data from: %s", url)
-        response = _session.get(url, timeout=15)
+        response = _session.get(url, timeout=REQUEST_TIMEOUT)
         data = json.loads(response.text)
     except Exception as e:
         # Every caller degrades on an empty dict, and the coordinator is what
