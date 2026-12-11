@@ -103,7 +103,15 @@ async def async_setup_entry(
     async_add_entities([ims_weather], False)
 
 
-def round_if_needed(value: float, output_round: bool):
+def round_if_needed(value: float | None, output_round: bool):
+    """Round a reading for display, passing a missing one through as None.
+
+    float(None) used to raise here, and since every property is read in one
+    state write, a single field IMS left out took the whole entity down.
+    """
+    if value is None:
+        return None
+    value = float(value)
     if output_round:
         return round(value, 0) + 0
     else:
@@ -192,47 +200,37 @@ class IMSWeather(CoordinatorEntity[WeatherUpdateCoordinator], WeatherEntity):
     def native_temperature(self):
         """Return the temperature."""
         data = self.weather_data
-        temperature = float(data.current_weather.temperature)
-
-        return round_if_needed(temperature, self._output_round)
+        return round_if_needed(data.current_weather.temperature, self._output_round)
 
     @property
     def native_apparent_temperature(self):
         """Return the native apparent temperature (feel-like)."""
         data = self.weather_data
-        feels_like_temperature = float(data.current_weather.feels_like)
-
-        return round_if_needed(feels_like_temperature, self._output_round)
+        return round_if_needed(data.current_weather.feels_like, self._output_round)
 
     @property
     def humidity(self):
         """Return the humidity."""
         data = self.weather_data
-        humidity = float(data.current_weather.humidity)
-
-        return round_if_needed(humidity, self._output_round)
+        return round_if_needed(data.current_weather.humidity, self._output_round)
 
     @property
     def native_wind_speed(self):
         """Return the wind speed."""
         data = self.weather_data
-        wind_speed = float(data.current_weather.wind_speed)
-
-        return round_if_needed(wind_speed, self._output_round)
+        return round_if_needed(data.current_weather.wind_speed, self._output_round)
 
     @property
     def native_dew_point(self):
         """Return the native dew point."""
         data = self.weather_data
-        dew_point = float(data.current_weather.due_point_temp)
-
-        return round_if_needed(dew_point, self._output_round)
+        return round_if_needed(data.current_weather.due_point_temp, self._output_round)
 
     @property
     def wind_bearing(self):
         """Return the wind bearing."""
         data = self.weather_data
-        return WIND_DIRECTIONS[int(data.current_weather.wind_direction_id)]
+        return WIND_DIRECTIONS.get(data.current_weather.wind_direction_id)
 
     @property
     def native_wind_gust_speed(self):
@@ -248,7 +246,8 @@ class IMSWeather(CoordinatorEntity[WeatherUpdateCoordinator], WeatherEntity):
     def uv_index(self):
         """Return the wind bearing."""
         data = self.weather_data
-        return int(data.current_weather.u_v_index)
+        u_v_index = data.current_weather.u_v_index
+        return int(u_v_index) if u_v_index is not None else None
 
     @property
     def condition(self):
@@ -355,9 +354,9 @@ class IMSWeather(CoordinatorEntity[WeatherUpdateCoordinator], WeatherEntity):
                             precipitation_probability=int(hourly_forecast.rain_chance)
                             if hourly_forecast.rain_chance is not None
                             else None,
-                            wind_bearing=WIND_DIRECTIONS[
+                            wind_bearing=WIND_DIRECTIONS.get(
                                 hourly_forecast.wind_direction_id
-                            ],
+                            ),
                             native_wind_speed=hourly_forecast.wind_speed,
                             native_wind_gust_speed=hourly_forecast.gust_speed,
                             uv_index=hourly_forecast.u_v_index,

@@ -145,10 +145,9 @@ class WeatherUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
         # the actual radar PNGs, so there is nothing to render even if it were.
         images = None
 
-        _LOGGER.debug(
-            "Data fetched from IMS of %s",
-            current_weather.forecast_time.strftime("%m/%d/%Y, %H:%M:%S"),
-        )
+        # Passed as is: formatting it here raised on an analysis without a
+        # forecast_time and failed the whole update for the sake of a log line.
+        _LOGGER.debug("Data fetched from IMS of %s", current_weather.forecast_time)
 
         self._filter_future_forecast(weather_forecast)
         return WeatherData(

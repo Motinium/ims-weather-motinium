@@ -832,8 +832,9 @@ class ImsSensor(ImsEntity, SensorEntity):
                 self._attr_native_value = data.current_weather.rain_chance
 
             case sensor_keys.TYPE_FORECAST_TIME:
+                forecast_time = data.current_weather.forecast_time
                 self._attr_native_value = (
-                    data.current_weather.forecast_time.astimezone()
+                    forecast_time.astimezone() if forecast_time else None
                 )
 
             case sensor_keys.TYPE_LAST_MODIFIED:
@@ -844,9 +845,9 @@ class ImsSensor(ImsEntity, SensorEntity):
                 )
 
             case sensor_keys.TYPE_WIND_DIRECTION:
-                self._attr_native_value = WIND_DIRECTIONS[
-                    int(data.current_weather.wind_direction_id)
-                ]
+                self._attr_native_value = WIND_DIRECTIONS.get(
+                    data.current_weather.wind_direction_id
+                )
 
             case sensor_keys.TYPE_WIND_SPEED:
                 self._attr_native_value = data.current_weather.wind_speed

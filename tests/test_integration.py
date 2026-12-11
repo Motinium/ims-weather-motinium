@@ -13,6 +13,8 @@ import pytest
 pytest.importorskip("homeassistant", reason="Home Assistant is not installed")
 
 from ims_motinium import _get_config_value
+from ims_motinium.const import WIND_DIRECTIONS
+from ims_motinium.weather import round_if_needed
 
 ISRAEL = ZoneInfo("Asia/Jerusalem")
 
@@ -35,3 +37,14 @@ def test_options_win_over_entry_data_and_default_is_last():
     assert _get_config_value(entry, "update_interval", 60) == 15
     assert _get_config_value(entry, "language", "en") == "en"
     assert _get_config_value(entry, "images_path") is None
+
+
+def test_missing_reading_stays_missing_instead_of_raising():
+    assert round_if_needed(None, False) is None
+    assert round_if_needed("30", False) == 30.0
+    assert round_if_needed(21.456, False) == 21.46
+
+
+def test_unknown_wind_direction_id_is_no_bearing():
+    assert WIND_DIRECTIONS.get(8) == 158.0
+    assert WIND_DIRECTIONS.get(99) is None
