@@ -22,6 +22,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import DiscoveryInfoType
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from . import service_device_info
 from .const import (
     ATTRIBUTION,
     CONF_CITY,
@@ -144,6 +145,7 @@ class IMSWeather(CoordinatorEntity[WeatherUpdateCoordinator], WeatherEntity):
         """Initialize the sensor."""
         super().__init__(weather_coordinator)
         self._attr_name = name
+        self._attr_device_info = service_device_info(weather_coordinator.config_entry)
         self._weather_coordinator = weather_coordinator
         self._name = name
         self._mode = forecast_mode

@@ -14,6 +14,7 @@ from homeassistant.const import (
     CONF_NAME,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
@@ -169,6 +170,25 @@ def _get_config_value(config_entry: ConfigEntry, key: str, default=None) -> Any:
     return default
 
 
+def service_device_info(config_entry: ConfigEntry | None) -> DeviceInfo | None:
+    """The device every entity of one entry hangs off, or None without an entry.
+
+    IMS is a forecast for a place, not hardware, so the device is a service:
+    Home Assistant then lists the entry's entities on one page and lets them
+    be given an area together. It is named after the entry, so two locations
+    stay apart.
+    """
+    if config_entry is None:
+        return None
+    return DeviceInfo(
+        identifiers={(DOMAIN, config_entry.entry_id)},
+        name=_get_config_value(config_entry, CONF_NAME, DEFAULT_NAME),
+        manufacturer="Israel Meteorological Service",
+        entry_type=DeviceEntryType.SERVICE,
+        configuration_url="https://ims.gov.il",
+    )
+
+
 def _platforms_from_selection(ims_entity_platform: list[str] | None) -> list:
     """Convert config selection to platform list."""
     if not ims_entity_platform:
@@ -215,6 +235,7 @@ class ImsEntity(CoordinatorEntity[WeatherUpdateCoordinator]):
         super().__init__(coordinator)
 
         self._attr_extra_state_attributes: dict[str, Any] = {}
+        self._attr_device_info = service_device_info(coordinator.config_entry)
         self._attr_unique_id = (
             f"{description.key}_{coordinator.city}_{coordinator.language}"
         )

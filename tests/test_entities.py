@@ -49,6 +49,7 @@ def _coordinator(forecast, current_weather=None):
     return types.SimpleNamespace(
         city="35",
         language="en",
+        config_entry=None,
         data=types.SimpleNamespace(forecast=forecast, current_weather=current_weather),
         last_update_success=True,
     )

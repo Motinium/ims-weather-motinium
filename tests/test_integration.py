@@ -12,7 +12,8 @@ import pytest
 
 pytest.importorskip("homeassistant", reason="Home Assistant is not installed")
 
-from ims_motinium import _get_config_value
+from homeassistant.helpers.device_registry import DeviceEntryType
+from ims_motinium import _get_config_value, service_device_info
 from ims_motinium import weather_update_coordinator as coordinator_module
 from ims_motinium.const import WIND_DIRECTIONS
 from ims_motinium.weather import round_if_needed
@@ -39,6 +40,30 @@ def test_options_win_over_entry_data_and_default_is_last():
     assert _get_config_value(entry, "update_interval", 60) == 15
     assert _get_config_value(entry, "language", "en") == "en"
     assert _get_config_value(entry, "images_path") is None
+
+
+def test_an_entry_is_one_service_device_named_after_it():
+    """All of an entry's entities share one device, and it is not hardware."""
+    entry = _entry({"name": "Home"}, {})
+    entry.entry_id = "abc123"
+
+    device = service_device_info(entry)
+
+    assert device["identifiers"] == {("ims_motinium", "abc123")}
+    assert device["name"] == "Home"
+    assert device["entry_type"] is DeviceEntryType.SERVICE
+
+
+def test_entries_get_separate_devices_and_no_entry_gets_none():
+    first, second = _entry({}, {}), _entry({}, {})
+    first.entry_id, second.entry_id = "one", "two"
+
+    assert (
+        service_device_info(first)["identifiers"]
+        != service_device_info(second)["identifiers"]
+    )
+    assert service_device_info(first)["name"] == "IMS Weather"
+    assert service_device_info(None) is None
 
 
 def test_missing_reading_stays_missing_instead_of_raising():
