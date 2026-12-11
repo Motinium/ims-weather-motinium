@@ -104,10 +104,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # Register the debug service
     async def handle_debug_get_coordinator_data(call) -> None:
-        # Log or return coordinator data
-        data = weather_coordinator.data
-        _LOGGER.info("Coordinator data: %s", data)
-        hass.bus.async_fire("custom_component_debug_event", {"data": data})
+        # Every loaded entry, looked up when called: the service is registered
+        # once, and a coordinator captured here would be the first entry's
+        # forever, including after that entry was reloaded or removed.
+        for entry_data in hass.data.get(DOMAIN, {}).values():
+            data = entry_data[ENTRY_WEATHER_COORDINATOR].data
+            _LOGGER.info("Coordinator data: %s", data)
+            hass.bus.async_fire("custom_component_debug_event", {"data": data})
 
     if not hass.services.has_service(DOMAIN, "debug_get_coordinator_data"):
         hass.services.async_register(
