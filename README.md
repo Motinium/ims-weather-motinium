@@ -327,6 +327,7 @@ why neighbouring readings can differ by more than the weather does.
 pip install pytest requests
 pytest tests/test_library.py          # parses captured IMS responses, no network
 pytest tests/test_digest.py           # digest rules, needs Home Assistant
+pytest tests/test_integration.py      # setup helpers, needs Home Assistant
 ```
 
 Both run on every push via GitHub Actions. The `weatheril` library lives in

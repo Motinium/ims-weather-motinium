@@ -241,9 +241,11 @@ class WeatherUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
     @staticmethod
     def _filter_future_forecast(weather_forecast: Forecast) -> None:
         """Filter Forecast to include only future dates"""
-        today_datetime = dt_util.as_local(
-            datetime.datetime.combine(dt_util.now(timezone).date(), datetime.time())
-        )
+        # Midnight in Israel, where the forecast dates live. Building it in
+        # Home Assistant's own zone put it hours after the day's date on an
+        # instance configured west of Israel, which filtered today out.
+        now = dt_util.now(timezone)
+        today_datetime = now.replace(hour=0, minute=0, second=0, microsecond=0)
         filtered_day_list = list(
             filter(lambda daily: daily.date >= today_datetime, weather_forecast.days)
         )
@@ -254,7 +256,7 @@ class WeatherUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
                 forecast_datetime = daily_forecast.date + datetime.timedelta(
                     hours=int(hourly_forecast.hour.split(":")[0])
                 )
-                if dt_util.now(timezone) <= forecast_datetime:
+                if now <= forecast_datetime:
                     filtered_hours.append(hourly_forecast)
             daily_forecast.hours = filtered_hours
 

@@ -13,8 +13,10 @@ import pytest
 pytest.importorskip("homeassistant", reason="Home Assistant is not installed")
 
 from ims_motinium import _get_config_value
+from ims_motinium import weather_update_coordinator as coordinator_module
 from ims_motinium.const import WIND_DIRECTIONS
 from ims_motinium.weather import round_if_needed
+from ims_motinium.weather_update_coordinator import WeatherUpdateCoordinator
 
 ISRAEL = ZoneInfo("Asia/Jerusalem")
 
@@ -48,3 +50,33 @@ def test_missing_reading_stays_missing_instead_of_raising():
 def test_unknown_wind_direction_id_is_no_bearing():
     assert WIND_DIRECTIONS.get(8) == 158.0
     assert WIND_DIRECTIONS.get(99) is None
+
+
+def _day(date, *hours):
+    return types.SimpleNamespace(
+        date=datetime.datetime.combine(date, datetime.time(), tzinfo=ISRAEL),
+        hours=[types.SimpleNamespace(hour=hour) for hour in hours],
+    )
+
+
+def test_today_is_kept_whatever_zone_home_assistant_runs_in(monkeypatch):
+    """Midnight is Israel's: the forecast dates are Israeli dates."""
+    now = datetime.datetime(2026, 12, 11, 13, 20, tzinfo=ISRAEL)
+    monkeypatch.setattr(
+        coordinator_module, "dt_util", types.SimpleNamespace(now=lambda tz=None: now)
+    )
+    forecast = types.SimpleNamespace(
+        days=[
+            _day(datetime.date(2026, 12, 10), "22:00"),
+            _day(datetime.date(2026, 12, 11), "12:00", "13:00", "14:00", "15:00"),
+            _day(datetime.date(2026, 12, 12), "00:00"),
+        ]
+    )
+
+    WeatherUpdateCoordinator._filter_future_forecast(forecast)
+
+    assert [day.date.date() for day in forecast.days] == [
+        datetime.date(2026, 12, 11),
+        datetime.date(2026, 12, 12),
+    ]
+    assert [hour.hour for hour in forecast.days[0].hours] == ["14:00", "15:00"]
