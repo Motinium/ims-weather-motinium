@@ -301,3 +301,27 @@ def test_the_weather_entity_goes_unavailable_with_the_sensors(weather):
 
     assert not today.available
     assert not entity.available
+
+
+def test_cold_and_frost_are_a_clear_sky_not_hail(weather):
+    """They describe the temperature; hail is something falling."""
+    current = weather.get_current_analysis()
+    current.weather_code = 1320
+    current.json["forecast_time"] = "2026-07-24 12:20:00"
+    forecast = weather.get_forecast()
+    for day in forecast.days:
+        for hour in day.hours:
+            hour.weather_code = 1300
+
+    entity = _weather_entity(_coordinator(forecast, current))
+    by_time = {item["datetime"]: item for item in entity._forecast(hourly=True)}
+    night = forecast.days[1].hours[23].forecast_time.isoformat()
+    noon = forecast.days[1].hours[12].forecast_time.isoformat()
+
+    assert entity.condition == "sunny"
+    assert by_time[noon]["condition"] == "sunny"
+    assert by_time[night]["condition"] == "clear-night"
+
+    # The sensors keep the snowflake by day and by night.
+    attributes = generate_forecast_extra_state_attributes(forecast.days[1])
+    assert attributes["23:00"]["weather"]["icon"] == "mdi:snowflake-melt"

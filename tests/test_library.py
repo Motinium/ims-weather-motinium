@@ -338,3 +338,11 @@ def test_wind_directions_from_ims_resolve_by_id(weather):
 
     assert utils.get_wind_direction("en", 5) == 90
     assert utils.get_wind_direction("en", 0) == -1
+
+
+def test_frost_and_cold_have_a_night_form(weather):
+    from ims_motinium.utils import get_hourly_weather_icon
+
+    assert get_hourly_weather_icon("23:00", 1300) == "1300-night"
+    assert get_hourly_weather_icon("02:00", 1320) == "1320-night"
+    assert get_hourly_weather_icon("12:00", 1320) == "1320"

@@ -1,6 +1,9 @@
 from datetime import datetime
 
-night_weather_codes = ["1220", "1250"]
+# Codes drawn differently after dark. Clear and partly cloudy name the sky;
+# frost (1300) and cold (1320) name the temperature and are shown as a clear
+# sky, so they need the night form as much as "clear" does.
+night_weather_codes = ["1220", "1250", "1300", "1320"]
 
 
 def get_hourly_weather_icon(hour, weather_code, strptime="%H:%M"):
